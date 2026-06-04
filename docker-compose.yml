@@ -1,0 +1,38 @@
+services:
+  # ========================
+  # Backend — Spring Boot + GraphHopper
+  # ========================
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: runroute-backend
+    environment:
+      - GRAPHHOPPER_OSM_FILE=/data/Istanbul.osm.pbf
+      - GRAPHHOPPER_GRAPH_LOCATION=/graph-cache
+      - JAVA_OPTS=-Xmx4g -Xms1g
+    volumes:
+      - ./data:/data:ro
+      # Persist the graph cache so it doesn't rebuild on every restart
+      - graph-cache:/graph-cache
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+  # ========================
+  # Frontend — React + Nginx
+  # ========================
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: runroute-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  graph-cache:
+    driver: local
