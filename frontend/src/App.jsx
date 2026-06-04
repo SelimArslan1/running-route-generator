@@ -44,6 +44,7 @@ function App() {
   const [targetDistance, setTargetDistance] = useState(5);
   const [speedKmH, setSpeedKmH] = useState(5);
   const [paceMinKm, setPaceMinKm] = useState(12);
+  const [googleMapsUrl, setGoogleMapsUrl] = useState(null);
 
   const handleSpeedChange = (val) => {
     const speed = parseFloat(val);
@@ -92,6 +93,7 @@ function App() {
     setRoute(null);
     setRouteStats(null);
     setError(null);
+    setGoogleMapsUrl(null);
   };
 
   const generateP2PRoute = async () => {
@@ -110,6 +112,7 @@ function App() {
       if (data.coordinates && data.coordinates.length > 0) {
         setRoute(data.coordinates);
         setRouteStats({ distance: data.distanceKm });
+        setGoogleMapsUrl(data.googleMapsUrl || null);
       } else {
         setError(data.message || 'No route found');
       }
@@ -143,6 +146,7 @@ function App() {
       if (data.coordinates && data.coordinates.length > 0) {
         setRoute(data.coordinates);
         setRouteStats({ distance: data.distanceKm });
+        setGoogleMapsUrl(data.googleMapsUrl || null);
       } else {
         setError(data.message || 'No loop route found. Try a different distance.');
       }
@@ -356,6 +360,21 @@ function App() {
                   </div>
                 </div>
               </div>
+
+              {googleMapsUrl && (
+                <a
+                  id="navigate-google-maps-btn"
+                  className="btn-navigate"
+                  href={googleMapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+                  </svg>
+                  Navigate in Google Maps
+                </a>
+              )}
             </div>
           )}
 

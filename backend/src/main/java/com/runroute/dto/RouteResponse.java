@@ -6,5 +6,6 @@ public record RouteResponse(
     List<double[]> coordinates,
     double distanceKm,
     long timeMinutes,
-    String message
+    String message,
+    String googleMapsUrl
 ) {}

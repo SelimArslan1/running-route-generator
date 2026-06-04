@@ -377,6 +377,41 @@ input[type="number"] {
   cursor: not-allowed;
 }
 
+/* Google Maps Navigate button */
+.btn-navigate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 13px 20px;
+  border-radius: 12px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  font-family: var(--font-primary);
+  letter-spacing: 0.2px;
+  text-decoration: none;
+  color: #ffffff;
+  background: linear-gradient(135deg, #1a73e8 0%, #0d47a1 100%);
+  box-shadow: 0 4px 16px rgba(26, 115, 232, 0.35);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.btn-navigate:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 28px rgba(26, 115, 232, 0.55);
+  background: linear-gradient(135deg, #2196f3 0%, #1565c0 100%);
+}
+
+.btn-navigate:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 8px rgba(26, 115, 232, 0.3);
+}
+
+
 .btn-loading {
   display: flex;
   align-items: center;
