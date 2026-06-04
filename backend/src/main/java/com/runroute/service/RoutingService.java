@@ -4,7 +4,9 @@ import com.graphhopper.GHRequest;
 import com.graphhopper.GHResponse;
 import com.graphhopper.GraphHopper;
 import com.graphhopper.ResponsePath;
+import com.graphhopper.util.Parameters;
 import com.graphhopper.util.PointList;
+import com.graphhopper.util.shapes.GHPoint;
 import com.runroute.dto.LoopRequest;
 import com.runroute.dto.RouteResponse;
 import org.springframework.stereotype.Service;
@@ -51,43 +53,66 @@ public class RoutingService {
         double startLat = request.startLat();
         double startLon = request.startLon();
         double targetKm = request.targetDistanceKm();
+        double targetMeters = targetKm * 1000.0;
 
-        for (int attempt = 0; attempt < 5; attempt++) {
-            double bearing = random.nextDouble() * 360;
-            
-            double pivotFraction = 0.30 + (attempt * 0.02);
-            double pivotDistanceKm = targetKm * pivotFraction;
+        RouteResponse bestRoute = null;
+        double smallestDistanceDiff = Double.MAX_VALUE;
 
-            double[] pivot1 = calculateDestination(startLat, startLon, bearing, pivotDistanceKm);
-            double[] pivot2 = calculateDestination(startLat, startLon, bearing + 120 + random.nextDouble() * 30, pivotDistanceKm);
+        // Try multiple random seeds — the round_trip algorithm uses the seed to vary
+        // the generated circular path. We pick the result closest to the target distance.
+        int numSeeds = 10;
+        for (int i = 0; i < numSeeds; i++) {
+            long seed = random.nextLong();
 
-            RouteResponse leg1 = getPointToPointRoute(startLat, startLon, pivot1[0], pivot1[1]);
-            if (leg1.coordinates().isEmpty()) continue;
+            GHRequest ghRequest = new GHRequest()
+                    .setPoints(List.of(new GHPoint(startLat, startLon)))
+                    .setProfile("foot")
+                    .setAlgorithm(Parameters.Algorithms.ROUND_TRIP)
+                    .setLocale(Locale.US);
 
-            RouteResponse leg2 = getPointToPointRoute(pivot1[0], pivot1[1], pivot2[0], pivot2[1]);
-            if (leg2.coordinates().isEmpty()) continue;
+            ghRequest.putHint(Parameters.Algorithms.RoundTrip.DISTANCE, targetMeters);
+            ghRequest.putHint(Parameters.Algorithms.RoundTrip.SEED,     seed);
+            ghRequest.putHint("round_trip.num_of_points", 5);
 
-            RouteResponse leg3 = getPointToPointRoute(pivot2[0], pivot2[1], startLat, startLon);
-            if (leg3.coordinates().isEmpty()) continue;
+            GHResponse ghResponse = graphHopper.route(ghRequest);
+            if (ghResponse.hasErrors()) continue;
 
-            List<double[]> allCoords = new ArrayList<>(leg1.coordinates());
-            allCoords.addAll(leg2.coordinates().subList(1, leg2.coordinates().size()));
-            allCoords.addAll(leg3.coordinates().subList(1, leg3.coordinates().size()));
+            ResponsePath path = ghResponse.getBest();
+            if (path == null || path.getPoints().isEmpty()) continue;
 
-            double totalDistance = leg1.distanceKm() + leg2.distanceKm() + leg3.distanceKm();
-            long totalTime = leg1.timeMinutes() + leg2.timeMinutes() + leg3.timeMinutes();
+            List<double[]> coordinates = extractCoordinates(path.getPoints());
+            double distanceKm = path.getDistance() / 1000.0;
+            long timeMinutes  = path.getTime() / 60000;
 
-            // Check if within ±15% of target
-            if (totalDistance >= targetKm * 0.85 && totalDistance <= targetKm * 1.15) {
-                return new RouteResponse(allCoords,
-                    Math.round(totalDistance * 100.0) / 100.0,
-                    totalTime,
-                    "Loop route found (attempt " + (attempt + 1) + ")");
+            double diff = Math.abs(distanceKm - targetKm);
+
+            // Accept immediately if within ±15% of target
+            if (distanceKm >= targetKm * 0.85 && distanceKm <= targetKm * 1.15) {
+                return new RouteResponse(
+                    coordinates,
+                    Math.round(distanceKm * 100.0) / 100.0,
+                    timeMinutes,
+                    "Loop route found"
+                );
+            }
+
+            if (diff < smallestDistanceDiff) {
+                smallestDistanceDiff = diff;
+                bestRoute = new RouteResponse(
+                    coordinates,
+                    Math.round(distanceKm * 100.0) / 100.0,
+                    timeMinutes,
+                    "Exact target missed. Showing best alternative loop."
+                );
             }
         }
 
+        if (bestRoute != null) {
+            return bestRoute;
+        }
+
         return new RouteResponse(List.of(), 0, 0,
-            "Could not generate a loop within ±15% of " + targetKm + " km after 5 attempts. Try a different distance.");
+            "Could not generate a viable loop route. Try a different start point or distance.");
     }
 
     private List<double[]> extractCoordinates(PointList points) {
@@ -96,23 +121,5 @@ public class RoutingService {
             coords.add(new double[]{points.getLat(i), points.getLon(i)});
         }
         return coords;
-    }
-
-    /**
-     * Calculate a destination point given start lat/lon, bearing (degrees), and distance (km).
-     * Uses the Haversine formula.
-     */
-    private double[] calculateDestination(double lat, double lon, double bearingDeg, double distanceKm) {
-        double R = 6371.0; // Earth radius in km
-        double lat1 = Math.toRadians(lat);
-        double lon1 = Math.toRadians(lon);
-        double bearing = Math.toRadians(bearingDeg);
-        double d = distanceKm / R;
-
-        double lat2 = Math.asin(Math.sin(lat1) * Math.cos(d) + Math.cos(lat1) * Math.sin(d) * Math.cos(bearing));
-        double lon2 = lon1 + Math.atan2(Math.sin(bearing) * Math.sin(d) * Math.cos(lat1),
-                Math.cos(d) - Math.sin(lat1) * Math.sin(lat2));
-
-        return new double[]{Math.toDegrees(lat2), Math.toDegrees(lon2)};
     }
 }

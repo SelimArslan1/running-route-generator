@@ -1,7 +1,7 @@
 package com.runroute.config;
 
 import com.graphhopper.GraphHopper;
-import com.graphhopper.config.CHProfile;
+import com.graphhopper.config.LMProfile;
 import com.graphhopper.config.Profile;
 import com.graphhopper.util.CustomModel;
 import com.graphhopper.json.Statement;
@@ -36,6 +36,9 @@ public class GraphHopperConfig {
         footModel.addToSpeed(Statement.If("true", Statement.Op.LIMIT, "5"));
         footModel.addToPriority(Statement.If("road_class == MOTORWAY", Statement.Op.MULTIPLY, "0"));
         footModel.addToPriority(Statement.If("road_class == TRUNK", Statement.Op.MULTIPLY, "0"));
+        // Block sea crossings: ferry routes and any other water-based road environments
+        footModel.addToPriority(Statement.If("road_environment == FERRY", Statement.Op.MULTIPLY, "0"));
+        footModel.addToPriority(Statement.If("road_environment == OTHER", Statement.Op.MULTIPLY, "0"));
 
         hopper.setEncodedValuesString("road_class,road_class_link,road_environment,max_speed,road_access,foot_network,surface");
 
@@ -43,7 +46,9 @@ public class GraphHopperConfig {
             new Profile("foot").setCustomModel(footModel).setWeighting("custom")
         );
 
-        hopper.getCHPreparationHandler().setCHProfiles(new CHProfile("foot"));
+        // LM (Landmark) profile is required for the round_trip algorithm.
+        // CH (Contraction Hierarchies) does not support round_trip routing.
+        hopper.getLMPreparationHandler().setLMProfiles(new LMProfile("foot"));
 
         hopper.importOrLoad();
         this.hopperInstance = hopper;
