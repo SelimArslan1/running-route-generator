@@ -1,0 +1,17 @@
+# OSM Data (too large for git)
+data/*.osm.pbf
+
+# Build outputs
+backend/target/
+backend/graph-cache/
+frontend/node_modules/
+frontend/dist/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db

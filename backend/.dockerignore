@@ -1,0 +1,7 @@
+target/
+graph-cache/
+*.osm.pbf
+.idea/
+*.iml
+.DS_Store
+.git
